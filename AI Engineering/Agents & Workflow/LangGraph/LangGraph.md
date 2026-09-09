@@ -268,3 +268,77 @@ Along with `langgraph_step`, the following metadata is also available in `conf
 | **Topology & Execution**  | `langgraph_step`, `langgraph_node`, `langgraph_triggers`, `langgraph_path`, `langgraph_checkpoint_ns`, `langgraph_task_idx` | Generated automatically by the LangGraph runtime engine.           |
 | **Tracing & Identity**    | `run_id`, `checkpoint_id`, `thread_id`                                                                                      | Attached by checkpointers and the Runnable engine.                 |
 | **Custom Business Logic** | `user_id`, `tenant_id`, `environment`                                                                                       | Injected explicitly via `invoke(..., config={"metadata": {...}})`. |
+
+---
+
+#### **Set graph-wide node default**
+
+Use [`set_node_defaults`](https://reference.langchain.com/python/langgraph/graph/state/StateGraph/set_node_defaults) to set `retry_policy`, `timeout`, `cache_policy`, or `error_handler` once for every node in a graph, instead of repeating them on each [`add_node`](https://reference.langchain.com/python/langgraph/graph/state/StateGraph/add_node) call.
+
+```python
+from langgraph.types import RetryPolicy, TimeoutPolicy
+
+graph = (
+    StateGraph(State)
+    .set_node_defaults(
+        retry_policy=RetryPolicy(max_attempts=3),
+        timeout=TimeoutPolicy(run_timeout=30),
+        error_handler=fallback_handler,
+    )
+    .add_node("a", node_a)
+    .add_node("b", node_b, retry_policy=RetryPolicy(max_attempts=5))  # overrides default
+    .add_edge(START, "a")
+    .compile()
+)
+```
+
+
+**Node Infos**
+
+You can access execution identity and retry information via `runtime.execution_info`. This surfaces thread, run, and checkpoint identifiers as well as retry state, without needing to read from `config` directly.
+
+| Attribute                 | Type            | Description                                                                                      |
+| ------------------------- | --------------- | ------------------------------------------------------------------------------------------------ |
+| `thread_id`               | `str \| None`   | Thread ID for the current execution. `None` without a checkpointer.                              |
+| `run_id`                  | `str \| None`   | Run ID for the current execution. `None` when not provided in config.                            |
+| `checkpoint_id`           | `str`           | Checkpoint ID for the current execution.                                                         |
+| `checkpoint_ns`           | `str`           | Checkpoint namespace for the current execution.                                                  |
+| `task_id`                 | `str`           | Task ID for the current execution.                                                               |
+| `node_attempt`            | `int`           | Current execution attempt number (1-indexed). `1` on the first try, `2` on the first retry, etc. |
+| `node_first_attempt_time` | `float \| None` | Unix timestamp (seconds) of when the first attempt started. Stays the same across retries.       |
+
+
+**Node Timeout:** `timeout=TimeoutPolicy(run_timeout=120, idle_timeout=30)`
+
+### Access server info inside a node
+
+When your graph runs on LangGraph Server, you can access server-specific metadata via `runtime.server_info`. This surfaces the assistant ID, graph ID, and authenticated user without needing to read from config metadata or configurable keys directly.
+
+|Attribute|Type|Description|
+|---|---|---|
+|`assistant_id`|`str`|The assistant ID for the current deployment.|
+|`graph_id`|`str`|The graph ID for the current deployment.|
+|`user`|`BaseUser \| None`|The authenticated user, if [custom auth](https://docs.langchain.com/langsmith/custom-auth) is configured.|
+
+### Access drain state inside a node
+
+When a [graceful shutdown](https://docs.langchain.com/oss/python/langgraph/fault-tolerance#graceful-shutdown) has been requested, `runtime.drain_requested` is `True`. Read this inside a node to skip expensive work before the next superstep boundary:
+
+```
+from langgraph.runtime import Runtime
+
+def my_node(state: State, runtime: Runtime) -> State:
+    if runtime.drain_requested:
+        return {"status": "skipped", "reason": runtime.drain_reason}
+    return {"status": do_work()}
+```
+
+|Property|Type|Description|
+|---|---|---|
+|`drain_requested`|`bool`|`True` if `RunControl.request_drain()` has been called for this run.|
+|`drain_reason`|`str \| None`|The reason string passed to `request_drain()`, or `None` if drain was not requested.|
+
+**add node Defer=True** :  `defer=True` postpones the node until no tasks are pending anywhere in the graph, not only in the branches that feed it. A `Send` addressed to the node still invokes it separately.
+
+
+`recursion_limit` is an infinite-loop protection limit that determines the total number of steps (supersteps/execution steps) the graph can run. 
