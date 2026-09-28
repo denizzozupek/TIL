@@ -23,6 +23,7 @@ Encoder has can be used to look at entire sequence one in go. Compared to the en
 Step 1 is **Pretraining (Language Modeling)**; like grammar context, next token prediction. Extremely high compute and resources. Base Model. 
 Step 2 is **Fine-Tuning (Post-Training)** is adapt the base model to exhibit desired behavior or excel at a narrow task. Highly specific, high-quality dataset. Low compute compare to step 1. 
 
+---
 
 ## Chapter 2. Tokens and Embeddings
 
@@ -40,7 +41,7 @@ Step 2 is **Fine-Tuning (Post-Training)** is adapt the base model to exhibit des
 
 **Text Embeddings:** A single vector represent the semantic meaning of entire sentence paragraph or document. (1 x D)
 
-
+----
 ## Chapter 3. Looking Inside Large Language Models
 
 **Feedforward Neural Network (FNN):** While the Attention mechanism acts as the "detective" to determine which words look at each other to build context, the FNN acts as the model's memory and generalization center. After attention is calculated, the FNN uses the massive amount of knowledge the model memorized during pre-training to predict the next logical step or pattern. 
@@ -83,6 +84,9 @@ Performance and Efficiency Comparison
 **Why we chunking materials?** 
 
 Because of **"Parallel Token Processing"**, and **Multi-Head Self-Attention** (explanation in above) we multiply all words by each other. Hardware needs more RAM when text, material, document when it gets longer, because RAM usage increasing $N^2$ geometrically. This is the answer of why we can't give 10000 page document into the model at once.
+
+---
+---
 
 # Part II. Using Pretrained Language Models
 
@@ -128,8 +132,8 @@ Generation models don't knows what to do whit our data. We write prompt for clas
 
 **Handling Rate Limits (API Constraints):** When making frequent API calls to closed-source LLMs (e.g., OpenAI), you may hit **Rate Limit errors (HTTP 429)**. To handling this we implement Exponential Backoff.
 
+---
 ## Chapter 5. Text Clustering and Topic Modeling
-
 
 #### 1. Text Clustering and Embeddings
 
@@ -211,7 +215,7 @@ Representing a cluster or search result using only word frequency is not enough.
 
     - **Cost-Effective LLM Calls:** Instead of calling an LLM millions of times for every document, you run c-TF-IDF first and call the LLM only once per topic (e.g., 50 times) to generate clean labels.
 
-
+---
 ## Chapter 6: Prompt Engineering
 
 ### Sampling Parameters and Output Control
@@ -251,3 +255,124 @@ Techniques designed to emulate logical, step-by-step human reasoning (System 2) 
 ### Output Verification and Constrained Sampling
 
 Validation methods used to prevent LLM outputs from breaking downstream application logic in production. This can be achieved through prompt-based validation (using few-shot examples or secondary LLM validator calls) or directly during inference via **Grammar-Constrained Sampling** (e.g., enforcing a JSON Schema), which guarantees 100% valid, syntax-error-free JSON outputs.
+
+---
+## Chapter 7: Advanced Text Generation Techniques and Tools
+
+#### Model I/O
+
+This is the first layer where the model is transformed from a mere text generator and integrated into the software architecture. It consists of three fundamental components: **Prompt Templates** , **Model Abstraction** and **Output Parsers**. 
+
+#### Chains
+
+An LLM Chain is a structured sequence of connected components that use large language models (LLMs) alongside other tools and data sources to perform complex tasks more effectively. It enhances the capabilities of standalone LLMs by integrating prompt templates, memory, retrieval systems and external APIs into a single workflow.
+
+- Modular chaining of multiple LLM calls and processing steps
+- Integration with external knowledge databases or vector stores
+- Dynamic routing and decision-making through agents
+- Memory management for context retention in conversations
+- Improved accuracy and relevance through retrieval-augmented generation
+
+#### Memory
+
+Because LLMs are inherently stateless—meaning each API request is treated as a completely isolated event—memory systems are used to pass previous parts of the chat back into the model so it can maintain continuity.
+
+- **Buffer Memory:** Stores the exact chat history verbatim. It passes the entire conversation transcript into the prompt with every new turn until the model hits its context limit.
+- **Summary Memory:** Uses an LLM to continuously summarize the conversation into a rolling narrative. This saves space in the context window for long conversations.
+- **Vector-Based (Long-Term) Memory:** Embeds past interactions into a vector database. It dynamically retrieves only the most relevant past memories based on semantic similarity to the user's current query.
+- **Window Memory:** Keeps a strict, rolling queue of only the last N interactions (e.g., the last 5 questions and answers), discarding older messages to control costs and token limits.
+
+#### Agents
+
+**An LLM agent** is a system that uses a Large Language Model as its **central reasoning engine to autonomously make decisions, use tools, and take actions** to achieve a specific goal.
+
+While a standard LLM simply predicts the next word, an agent operates within a loop: it perceives an input, plans a sequence of actions, executes those actions using external tools, and evaluates the results until the task is complete.
+
+**Core Architecture of an LLM Agent**
+
+- Profile / Persona: Defines the agent's role, behavioral boundaries, target goals, and constraints via system-level instructions (e.g., domain expertise, output tone, execution policies).
+
+- Planning: Decomposes complex, multi-step goals into smaller, manageable sub-tasks. It utilizes cognitive frameworks like Chain of Thought (CoT) or Tree of Thoughts (ToT) for upfront task decomposition, and execution loops like ReAct (Reason + Act) to dynamically adjust decisions based on environment feedback.
+
+- Memory:
+
+	- Short-term memory: Tracks in-context conversation history, intermediate tool results, and the current task state.
+	
+	- Long-term memory: Retains historical data, past execution logs, and cross-session user context, typically backed by external storage such as vector databases or key-value stores.
+
+Tools: External interfaces and APIs that extend the model's capabilities beyond static training data. These allow the agent to execute code, run deterministic mathematical calculations, query databases, interact with third-party software, or search live web sources.
+
+---
+## Chapter 8: Semantic Search and Retrieval-Augmented Generation
+
+#### Overview of Semantic Search and RAG
+
+Transitions from exact keyword matching (lexical/BM25) to capturing context and meaning in a shared vector space. Retrieval-Augmented Generation (RAG) pairs this semantic search with an LLM: it dynamically fetches relevant, proprietary, or real-time external data and injects it into the prompt context, mitigating hallucinations and grounding model answers in factual reference material.
+
+#### Semantic Search with Language Models
+
+The information retrieval stage focused on ranking text passages by semantic closeness to the user query rather than lexical overlap.
+
+* Dense Retrieval: Uses bi-encoder models to transform chunks of text into dense mathematical embeddings. Nearest-neighbor search algorithms (Cosine Similarity, Dot Product) across vector databases retrieve top candidates at low latency.
+
+* Reranking: Takes the top $K$ documents from the initial dense retrieval phase and scores them through a cross-encoder model. Because the query and candidate documents are processed simultaneously, it delivers significantly higher precision ranking at the expense of higher compute cost.
+
+* Retrieval Evaluation Metrics: Standard information retrieval metrics used to validate retrieval quality:
+
+* **MRR (Mean Reciprocal Rank):** Evaluates where the first relevant chunk appears in the ranked results.
+* **Hit Rate / Recall@K:** Measures the proportion of times the correct target information is present anywhere in the top $K$ results.
+* **NDCG (Normalized Discounted Cumulative Gain):** Rewards systems when highly relevant passages appear at higher ranks versus lower ranks.
+
+#### Retrieval-Augmented Generation (RAG)
+
+The complete pipeline connecting the retrieved factual documents directly into the text generation workflow of an LLM.
+
+* From Search to RAG: Structuring the bridge between raw query hits and LLM input by formatting retrieved chunks into clear, bounded "grounding context" within the system prompt.
+
+* Example: Grounded Generation with an LLM API: Practical implementation using hosted model APIs (e.g., OpenAI, Cohere) where the model is constrained to generate answers strictly from the provided context and output explicit source citations.
+
+* Example: RAG with Local Models: Deploying end-to-end RAG on private infrastructure using open-weight models (e.g., Llama, Mistral) alongside self-hosted vector stores (e.g., Chroma, FAISS, pgvector) to meet data privacy and offline constraints.
+
+* Advanced RAG Techniques: Optimizations designed to resolve context window pollution and retrieval failure modes:
+
+* *Chunking Strategies:* Moving beyond fixed-size splitting to semantic boundaries, sentence splitting, and parent-child/hierarchical indexing.
+* *Query Transformation:* Rewriting, expanding, or decomposing complex user questions into targeted sub-queries (e.g., HyDE, Multi-Query).
+* *Context Compression:* Filtering out noise from retrieved passages so only the precise, relevant sentences are fed into the LLM context window.
+
+* RAG Evaluation: Frameworks (e.g., RAG Triad) for assessing end-to-end system quality:
+
+* **Context Relevance:** How well the retrieved chunks relate specifically to the user question.
+* **Groundedness (Faithfulness):** How strictly the model's generated answer relies on the retrieved context without hallucination.
+* **Answer Relevance:** How directly the final generation answers the user's initial query.
+
+
+---
+
+### Chapter 9: Multimodal Large Language Models
+
+#### Transformers for Vision
+
+Adapts the standard Transformer architecture from natural language processing to visual data (Vision Transformer / ViT). Images are split into fixed-size patches, linearly projected into patch embeddings, and treated like a sequence of text tokens, allowing Self-Attention to capture global relationships across pixels.
+
+#### Multimodal Embedding Models
+
+Architectures designed to project disparate modalities—such as text and images—into a single, shared embedding space.
+
+* **CLIP: Connecting Text and Images:** A contrastive learning framework developed by OpenAI that jointly trains an image encoder and a text encoder. It maximizes the cosine similarity of matching image-text pairs while penalizing mismatched pairs.
+* **How Can CLIP Generate Multimodal Embeddings?:** Encodes raw images and textual descriptions separately into normalized vectors of identical dimensionality. This unified representation enables zero-shot classification and cross-modal retrieval (text-to-image or image-to-text) via direct vector distance calculations.
+* **OpenCLIP:** An open-source replication and training effort of the CLIP architecture trained on public datasets such as LAION, providing accessible weights across diverse model sizes for private and research environments.
+
+#### Making Text Generation Models Multimodal
+
+Techniques for equipping text-only LLMs with the capability to interpret visual inputs alongside textual context.
+
+* **BLIP-2: Bridging the Modality Gap:** A compute-efficient architecture that links a frozen image encoder to a frozen LLM via a lightweight querying transformer (**Q-Former**). The Q-Former extracts visual features into soft prefix tokens that the LLM natively processes as language prompts.
+* **Preprocessing Multimodal Inputs:** The data preparation steps required before inference, including resizing, center-cropping, tensor normalization, and positional alignment of image tokens relative to the text sequence.
+* **Use Case 1: Image Captioning:** Feeding an image into the pipeline to generate descriptive, context-aware text labels, titles, or paragraphs.
+* **Use Case 2: Multimodal Chat-Based Prompting:** Enabling conversational interfaces where users prompt the system with both text instructions and visual references (e.g., charts, screenshots, diagrams) to perform Visual Question Answering (VQA) and multi-turn reasoning.
+
+---
+---
+# Part III. Training and Fine-Tuning Language Models
+
+### Chapter 10. Creating Text Embedding Models
