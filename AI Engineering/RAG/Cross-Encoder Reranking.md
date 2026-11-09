@@ -36,20 +36,3 @@ Because of the high computational latency of Cross-Encoders ($O(K \cdot L^2)$), 
     
 - **Stage 2 (High Precision / Reranking):** Use a Cross-Encoder only on the $K = 50$ candidates to perfectly re-sort them and select the final top $M = 4$ context chunks for the LLM ($O(K)$).
 
-
-
-pot 1
-real madrid
-inter
-
-pot 2 
-porto
-dortmund 
-
-pot 3
-napoli 
-villareal
-
-pot 4
-aek
-como
